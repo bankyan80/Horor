@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arsip Cerita Horor Nusantara</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        .font-horror { font-family: 'Creepster', cursive; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #7f1d1d; }
+        .squircle { border-radius: 30px; }
+    </style>
+</head>
+<body class="bg-stone-950 text-stone-300 min-h-screen">
+    <audio id="horrorAudio" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+    </audio>
+    <button id="audioToggle" class="fixed top-4 right-4 z-[100] bg-red-900/80 text-white p-3 rounded-full shadow-lg hover:bg-red-600 transition">
+        <i class="fa-solid fa-volume-high"></i>
+    </button>
+
+    <header class="border-b border-stone-800 bg-stone-900 py-6 px-6 text-center">
+        <h1 class="font-horror text-4xl text-red-600 tracking-wider">Misteri Malam</h1>
+    </header>
+
+    <main class="p-6 md:p-10">
+        <div id="loading" class="text-center py-20 text-red-600">Memuat cerita...</div>
+        <div id="storyGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"></div>
+    </main>
+
+    <div id="modal" class="fixed inset-0 z-50 bg-black/90 hidden items-center justify-center p-4">
+        <div class="bg-stone-900 border border-red-950 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-8 squircle relative shadow-2xl">
+            <button onclick="closeModal()" class="absolute top-6 right-6 text-red-500 text-2xl hover:text-white z-10"><i class="fa-solid fa-xmark"></i></button>
+            <div id="modalTitle" class="mb-6"></div>
+            <div id="modalContent" class="text-stone-300 leading-relaxed text-lg"></div>
+            <div class="mt-8 flex justify-between border-t border-red-900 pt-4">
+                <button onclick="closeModal()" class="text-red-500 hover:text-white">Tutup</button>
+                <button id="nextEpisodeBtn" class="text-red-500 hover:text-white font-bold hidden">Episode Berikutnya >></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTXVkfvA5OK72TCanF2nTYnhKV0aHuIXQvIKuoQQfUrkIHQXwOeNJ3Vv7UILtanIvQz092KXWLb3zHM/pub?gid=1334310211&single=true&output=csv';
+        const audio = document.getElementById('horrorAudio');
+        const audioToggle = document.getElementById('audioToggle');
+        let isPlaying = false;
+
+        audioToggle.addEventListener('click', () => {
+            if (isPlaying) { audio.pause(); audioToggle.innerHTML = '<i class="fa-solid fa-volume-high"></i>'; }
+            else { audio.play(); audioToggle.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>'; }
+            isPlaying = !isPlaying;
+        });
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+            history.back();
+        }
+
+        function formatDriveLink(url) {
+            if (!url) return 'https://via.placeholder.com/300x400?text=No+Poster';
+            if (url.includes('drive.google.com')) {
+                const id = url.match(/[-\w]{25,}/);
+                if (id) return `https://lh3.googleusercontent.com/d/${id[0]}`;
+            }
+            return url;
+        }
+
+        function showStory(mainTitle, epIndex, episodes, poster) {
+            history.pushState({modalOpen: true}, '', '#story');
+            const ep = episodes[epIndex];
+            document.getElementById('modalTitle').innerHTML = `<h2 class="text-3xl font-bold text-red-500 font-horror">${mainTitle}</h2><span class="text-xl text-red-400 font-bold">${ep.title}</span>`;
+            
+            document.getElementById('modalContent').innerHTML = `
+                <div class="mb-6 flex justify-center">
+                    <img src="${poster}" class="w-full max-h-80 object-cover squircle border-2 border-red-900/50" onerror="this.style.display='none'">
+                </div>
+                <div class="text-stone-300">${(ep.content || '').replace(/\n/g, '<br>')}</div>
+            `;
+            
+            const nextBtn = document.getElementById('nextEpisodeBtn');
+            if (epIndex < episodes.length - 1) {
+                nextBtn.classList.remove('hidden');
+                nextBtn.onclick = () => showStory(mainTitle, epIndex + 1, episodes, poster);
+            } else {
+                nextBtn.classList.add('hidden');
+            }
+            
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        window.addEventListener('popstate', () => {
+            document.getElementById('modal').classList.add('hidden');
+        });
+
+        Papa.parse(CSV_URL, {
+            download: true,
+            complete: (results) => {
+                const data = results.data.slice(1);
+                const grouped = {};
+                data.forEach(row => {
+                    if (!row[0]) return;
+                    if (!grouped[row[0]]) {
+                        grouped[row[0]] = { title: row[0], poster: row[7] || row[4] || '', episodes: [] };
+                    }
+                    grouped[row[0]].episodes.push({ ep: row[2], title: row[1], content: row[3] });
+                });
+
+                const grid = document.getElementById('storyGrid');
+                document.getElementById('loading').classList.add('hidden');
+
+                Object.values(grouped).forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-stone-900 border border-stone-800 squircle p-6 shadow-xl flex flex-col';
+                    
+                    const epsHtml = item.episodes.map((ep, i) => `
+                        <button onclick="showStory('${item.title}', ${i}, ${JSON.stringify(item.episodes).replace(/"/g, '&quot;')}, '${formatDriveLink(item.poster)}')" 
+                            class="w-8 h-8 flex items-center justify-center bg-stone-800 rounded-full hover:bg-red-950 transition border border-stone-700 text-xs text-stone-300">
+                            ${ep.ep || i + 1}
+                        </button>
+                    `).join('');
+
+                    card.innerHTML = `
+                        <div class="relative mb-6">
+                            <img src="${formatDriveLink(item.poster)}" class="w-full h-72 object-cover squircle bg-stone-800" onerror="this.src='https://via.placeholder.com/300x400?text=No+Poster'">
+                        </div>
+                        <h2 class="text-2xl font-bold text-red-600 mb-6 text-center">${item.title}</h2>
+                        <div class="flex flex-wrap items-center gap-2 mt-auto">
+                            <span class="text-xs text-stone-500 font-bold w-full mb-2">Episode :</span>
+                            ${epsHtml}
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+        });
+    </script>
+</body>
+</html>
