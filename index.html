@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet">
     <style>
         .font-horror { font-family: 'Creepster', cursive; }
         ::-webkit-scrollbar { width: 5px; }
@@ -22,8 +23,12 @@
         <i class="fa-solid fa-volume-high"></i>
     </button>
 
-    <header class="border-b border-stone-800 bg-stone-900 py-6 px-6 text-center">
-        <h1 class="font-horror text-4xl text-red-600 tracking-wider">Misteri Malam</h1>
+    <header class="relative py-12 text-center overflow-hidden border-b-4 border-red-950">
+        <img src="https://images.unsplash.com/photo-1598155057905-2b477e319114?q=80&w=2000&auto=format&fit=crop" class="absolute inset-0 w-full h-full object-cover opacity-30">
+        <div class="relative z-10 px-6 py-4 bg-black/60 backdrop-blur-sm inline-block squircle">
+            <h1 class="text-4xl md:text-6xl text-red-600 uppercase tracking-wider font-horror drop-shadow-[0_0_15px_rgba(220,38,38,1)]" style="font-family: 'Creepster', cursive; -webkit-text-stroke: 2px #450a0a; text-shadow: 4px 4px 8px #000, 0 0 20px #8b0000;">MISTERI NUSANTARA</h1>
+<p class="text-xl md:text-2xl text-stone-300 font-serif italic mt-2 drop-shadow-md">Kisah Yang Masih Menjadi Rahasia</p>
+        </div>
     </header>
 
     <main class="p-6 md:p-10">
@@ -34,7 +39,7 @@
     <div id="modal" class="fixed inset-0 z-50 bg-black/90 hidden items-center justify-center p-4">
         <div class="bg-stone-900 border border-red-950 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-8 squircle relative shadow-2xl">
             <button onclick="closeModal()" class="absolute top-6 right-6 text-red-500 text-2xl hover:text-white z-10"><i class="fa-solid fa-xmark"></i></button>
-            <div id="modalTitle" class="mb-6"></div>
+            <div id="modalTitle" class="mb-6 border-b border-red-900 pb-4"></div>
             <div id="modalContent" class="text-stone-300 leading-relaxed text-lg"></div>
             <div class="mt-8 flex justify-between border-t border-red-900 pt-4">
                 <button onclick="closeModal()" class="text-red-500 hover:text-white">Tutup</button>
@@ -42,6 +47,12 @@
             </div>
         </div>
     </div>
+    
+    <script>
+        document.getElementById('modal').addEventListener('scroll', () => {
+             // Optional: just ensuring popup scrolls well
+        });
+    </script>
 
     <script>
         const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTXVkfvA5OK72TCanF2nTYnhKV0aHuIXQvIKuoQQfUrkIHQXwOeNJ3Vv7UILtanIvQz092KXWLb3zHM/pub?gid=1334310211&single=true&output=csv';
@@ -57,7 +68,7 @@
 
         function closeModal() {
             document.getElementById('modal').classList.add('hidden');
-            history.back();
+            window.location.hash = '';
         }
 
         function formatDriveLink(url) {
@@ -70,26 +81,36 @@
         }
 
         function showStory(mainTitle, epIndex, episodes, poster) {
-            history.pushState({modalOpen: true}, '', '#story');
             const ep = episodes[epIndex];
-            document.getElementById('modalTitle').innerHTML = `<h2 class="text-3xl font-bold text-red-500 font-horror">${mainTitle}</h2><span class="text-xl text-red-400 font-bold">${ep.title}</span>`;
+            window.location.hash = 'story';
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal').scrollTop = 0;
+            
+            document.getElementById('modalTitle').innerHTML = `
+                <h2 class="text-3xl font-bold text-red-500 font-horror">${mainTitle}</h2>
+                <p class="text-xl text-stone-200 mt-2 font-bold">${ep.title}</p>
+            `;
             
             document.getElementById('modalContent').innerHTML = `
                 <div class="mb-6 flex justify-center">
                     <img src="${poster}" class="w-full max-h-80 object-cover squircle border-2 border-red-900/50" onerror="this.style.display='none'">
                 </div>
-                <div class="text-stone-300">${(ep.content || '').replace(/\n/g, '<br>')}</div>
+                <div class="text-stone-300 leading-relaxed text-lg">${(ep.content || '').replace(/\n/g, '<br>')}</div>
             `;
             
             const nextBtn = document.getElementById('nextEpisodeBtn');
             if (epIndex < episodes.length - 1) {
                 nextBtn.classList.remove('hidden');
-                nextBtn.onclick = () => showStory(mainTitle, epIndex + 1, episodes, poster);
+                nextBtn.onclick = () => {
+                    document.getElementById('modal').scrollTop = 0;
+                    showStory(mainTitle, epIndex + 1, episodes, poster);
+                };
             } else {
                 nextBtn.classList.add('hidden');
             }
             
             document.getElementById('modal').classList.remove('hidden');
+            document.querySelector('#modal > div').scrollTop = 0;
         }
 
         window.addEventListener('popstate', () => {
